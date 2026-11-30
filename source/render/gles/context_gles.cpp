@@ -289,7 +289,7 @@ public:
 
     virtual void SetVertexDescriptor(int vertexTypeID, const VertexDescriptor &vd) override
     {
-        
+        m_vertex_descriptors[vertexTypeID] = vd;
     }
 
     virtual void UploadIndexData(size_t count, size_t stride, const IndexType *indices) override;
@@ -339,6 +339,44 @@ public:
     bool HasTextureRenderTarget() const {return m_renderTarget != nullptr;}
     
     inline float GetPointSize() const {return m_pointsize;}
+
+    void ApplyVertexDescriptor(const VertexDescriptor &vd)
+    {
+        glBindVertexArray(m_vao);
+        glBindBuffer(GL_ARRAY_BUFFER, m_vb);
+
+        for (int i = 0; i < 4; i++)
+            glDisableVertexAttribArray(i);
+
+        for (const auto &attrib : vd.attribs)
+        {
+            GLint components = 0;
+            GLenum type = GL_FLOAT;
+            GLboolean normalized = GL_FALSE;
+
+            switch (attrib.format)
+            {
+                case VertexFormat::Float:  components = 1; break;
+                case VertexFormat::Float2: components = 2; break;
+                case VertexFormat::Float3: components = 3; break;
+                case VertexFormat::Float4: components = 4; break;
+                case VertexFormat::UChar4Normalized:
+                    components = 4;
+                    type = GL_UNSIGNED_BYTE;
+                    normalized = GL_TRUE;
+                    break;
+                default:
+                    continue;
+            }
+
+            glEnableVertexAttribArray(attrib.index);
+            glVertexAttribPointer(attrib.index, components, type, normalized,
+                                  (GLsizei)vd.stride, (const void *)(intptr_t)attrib.offset);
+        }
+
+        glBindVertexArray(0);
+    }
+
 protected:
     
     GLTextureLoadFunc m_textureLoadFunc;
@@ -357,6 +395,8 @@ protected:
     GLuint              m_ib = 0;
     GLuint              m_vao = 0;
 	GLint               m_fbo = 0;
+
+    std::map<int, VertexDescriptor> m_vertex_descriptors;
 };
 
 
@@ -968,15 +1008,18 @@ GLContext::GLContext(GLTextureLoadFunc textureLoadFunc)
     glBindVertexArray(m_vao);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m_ib);
     glBindBuffer(GL_ARRAY_BUFFER, m_vb);
-    glEnableVertexAttribArray(VertexAttribPosition);
-    glVertexAttribPointer(VertexAttribPosition, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *)offsetof(Vertex, position.x));
-    glEnableVertexAttribArray(VertexAttribColor);
-//    glVertexAttribPointer(VertexAttribColor, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(Vertex), (void *)offsetof(Vertex, Diffuse));
-    glVertexAttribPointer(VertexAttribTexCoord0, 4, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *)offsetof(Vertex, color.x ));
-    glEnableVertexAttribArray(VertexAttribTexCoord0);
-    glVertexAttribPointer(VertexAttribTexCoord0, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *)offsetof(Vertex, texcoord0.x ));
-    glEnableVertexAttribArray(VertexAttribTexCoord1);
-    glVertexAttribPointer(VertexAttribTexCoord1, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void *)offsetof(Vertex, texcoord1.x ));
+
+    m_vertex_descriptors[GetVertexTypeID<Vertex>()] = VertexDescriptor
+    {
+        sizeof(Vertex),
+        {
+            { VertexAttribPosition,  VertexFormat::Float3, (int)offsetof(Vertex, position.x) },
+            { VertexAttribColor,     VertexFormat::Float4, (int)offsetof(Vertex, color.x) },
+            { VertexAttribTexCoord0, VertexFormat::Float2, (int)offsetof(Vertex, texcoord0.x) },
+            { VertexAttribTexCoord1, VertexFormat::Float2, (int)offsetof(Vertex, texcoord1.x) },
+        }
+    };
+    ApplyVertexDescriptor(m_vertex_descriptors[GetVertexTypeID<Vertex>()]);
     glBindVertexArray(0);
 
 
@@ -1375,6 +1418,10 @@ void GLContext::UploadIndexData(size_t count, size_t stride, const IndexType *in
 
 void GLContext::UploadVertexData(size_t count, size_t stride, const void *data, int vertexTypeId)
 {
+    auto it = m_vertex_descriptors.find(vertexTypeId);
+    if (it != m_vertex_descriptors.end())
+        ApplyVertexDescriptor(it->second);
+
     glBindBuffer(GL_ARRAY_BUFFER, m_vb);
     glBufferData(GL_ARRAY_BUFFER, count * stride, data, GL_DYNAMIC_DRAW);
 
