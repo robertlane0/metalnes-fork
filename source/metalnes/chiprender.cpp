@@ -138,17 +138,8 @@ public:
             return;
         }
         
-        if (!_gpu_vertex_buffer) {
-            _gpu_vertex_buffer = context->CreateVertexBuffer(_vertex_data);
-        }
-        if (!_gpu_index_buffer) {
-            _gpu_index_buffer = context->CreateIndexBuffer(_index_data);
-        }
-
-        //     context->UploadVertexData(_vd_layers.GetVertexData());
-          //   context->UploadIndexData(_id_layers.GetIndexData());
-        context->SetVertexBuffer(0, _gpu_vertex_buffer);
-        context->SetIndexBuffer(_gpu_index_buffer);
+        context->UploadVertexData(_vertex_data);
+        context->UploadIndexData(_index_data);
         context->DrawIndexed(render::PRIMTYPE_TRIANGLELIST, 0, GetIndexCount() );
     }
 
