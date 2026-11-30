@@ -46,8 +46,7 @@
 #define GL_BGRA8                      0x93A1
 #elif __linux__
 
-#include <GL/gl.h>
-#include <GL/glext.h>
+#include <GL/glew.h>
 
 #else
 #error Unsupported platform

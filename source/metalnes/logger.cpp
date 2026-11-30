@@ -4,6 +4,8 @@
 #include <mutex>
 #include <condition_variable>
 #include <stdarg.h>
+#include <stdio.h>
+#include <string>
 #include "logger.h"
 
 

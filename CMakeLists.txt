@@ -1,5 +1,5 @@
 
-cmake_minimum_required(VERSION 3.1)
+cmake_minimum_required(VERSION 3.10)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -182,10 +182,31 @@ elseif (EMSCRIPTEN)
 
 elseif (UNIX)
 
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(SDL2 REQUIRED IMPORTED_TARGET sdl2)
+    pkg_check_modules(GLEW REQUIRED IMPORTED_TARGET glew)
+    find_package(OpenGL REQUIRED)
+
+    add_executable(MetalNes
+        ${TRIANGLE_SOURCE}
+        ${IMGUI_SOURCE}
+        ${COMMON_SOURCE}
+        ${COMMON_SOURCE_DIR}/render/gles/context_gles.cpp
+        ${APP_SOURCE_DIR}/Linux/main.cpp
+    )
+
+    target_include_directories(MetalNes PRIVATE
+        ${EXTERNAL_DIR}/imgui
+    )
+
     target_link_libraries(
         MetalNes
         hlsl2glsl
+        PkgConfig::SDL2
+        PkgConfig::GLEW
+        OpenGL::GL
         pthread
+        ${CMAKE_DL_LIBS}
     )
 
 
