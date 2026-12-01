@@ -536,32 +536,19 @@ public:
     
     virtual void saveImage(std::string path) override
     {
-    //    stbi_write_force_png_filter = 0;
-    //    stbi_write_png_compression_level = 1;
-        
-        // TODO: this needs to be thread safe
-        /*
-        if (_context)
-        _context->GetImageDataAsync( _ppuTextureOut, [=](render::ImageDataPtr image)
+        // Save the decoded NTSC image. Called from the simulator thread, so
+        // take the same lock the decoder uses when updating the image.
+        std::lock_guard<std::mutex> lock(_mutex);
+
+        if (stbi_write_png(path.c_str(), _ppuImage->width, _ppuImage->height, 4,
+                           _ppuImage->data, (int)_ppuImage->pitch) != 0)
         {
-            if (stbi_write_png( path.c_str(), image->width, image->height, 4,
-                               image->data, (int)image->pitch ) != 0)
-            {
-                //
-                printf("Image saved to: '%s'\n", path.c_str());
-            } else {
-                printf("ERROR saving image to: '%s'\n", path.c_str());
-            }
-        });
-        
-        */
-//        if (stbi_write_png( path.c_str(), _ppuImage->width, _ppuImage->height, 4,
-//                              _ppuImage->data, (int)_ppuImage->pitch ) != 0)
-//        {
-//            //
-//        }
-
-
+            printf("Image saved to: '%s'\n", path.c_str());
+        }
+        else
+        {
+            printf("ERROR saving image to: '%s'\n", path.c_str());
+        }
     }
     
     virtual void saveState(state_writer &sw) override
@@ -650,19 +637,14 @@ static void DrawRect(
 void buffer_raster_device::onGui(render::ContextPtr context)
 {
     ImGuiWindowFlags window_flags = ImGuiWindowFlags_NoScrollbar;
-    //  ImGui::SetNextWindowPos(ImVec2(0,0)); //, ImGuiCond_Always);
-//        ImGui::SetNextWindowContentSize(ImVec2(256*2,224*2)); //, ImGuiCond_Always);
-    
-//    ImGui::SetNextWindowSize(ImVec2(256*3,256*3), ImGuiCond_Once); //, ImGuiCond_Always);
-    
-    
-//    ImVec2 image_size(  _ppuImage->width / 8, _ppuImage->height);
-    
-//    ImGui::SetNextWindowSizeConstraints(ImVec2(256, 256),
-//                                        ImVec2(FLT_MAX, FLT_MAX),
-//                                        KeepAspectRatio
-//                                        );
-//
+
+    // The image and plot are sized from the available content region, so an
+    // auto-sized window shrinks to its minimum on the first frame. Give it a
+    // usable default size and prevent it from collapsing.
+    ImGui::SetNextWindowSize(ImVec2(640, 480), ImGuiCond_Once);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(320, 240),
+                                        ImVec2(FLT_MAX, FLT_MAX)
+                                        );
 
     if (!_window_open) return;
     

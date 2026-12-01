@@ -294,6 +294,7 @@ public:
 
     virtual void UploadIndexData(size_t count, size_t stride, const IndexType *indices) override;
     virtual void UploadVertexData(size_t count, size_t stride, const void *data, int vertexTypeId) override;
+    virtual bool UploadTextureData(TexturePtr texture, const void *data, int width, int height, int pitch) override;
     virtual void DrawArrays(PrimitiveType primType, int vertexStart, int vertexCount) override;
     virtual void DrawIndexed(PrimitiveType primType, int indexOffset, int indexCount) override;
 
@@ -1425,6 +1426,38 @@ void GLContext::UploadVertexData(size_t count, size_t stride, const void *data, 
     glBindBuffer(GL_ARRAY_BUFFER, m_vb);
     glBufferData(GL_ARRAY_BUFFER, count * stride, data, GL_DYNAMIC_DRAW);
 
+}
+
+bool GLContext::UploadTextureData(TexturePtr texture, const void *data, int width, int height, int pitch)
+{
+    GLTexturePtr gl_texture = std::static_pointer_cast<GLTexture>(texture);
+    if (!gl_texture || !data)
+        return false;
+
+    auto info = ConvertFormat(gl_texture->m_format);
+    int pixel_size = PixelFormatGetPixelSize(gl_texture->m_format);
+    if (pixel_size <= 0)
+        return false;
+
+    glBindTexture(GL_TEXTURE_2D, gl_texture->m_id);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+
+    if (pitch == width * pixel_size)
+    {
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, info.format, info.type, data);
+    }
+    else
+    {
+        // GLES2 has no GL_UNPACK_ROW_LENGTH, upload tightly packed rows instead.
+        const uint8_t *row = (const uint8_t *)data;
+        for (int y = 0; y < height; y++)
+        {
+            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, y, width, 1, info.format, info.type, row);
+            row += pitch;
+        }
+    }
+
+    return true;
 }
 
 static GLenum ConvertPrimType(PrimitiveType primType)

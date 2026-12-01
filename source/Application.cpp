@@ -52,16 +52,24 @@ static std::vector<RomInfo> s_rom_list;
 
 static nesrom_ptr load_rom(std::string rom_name)
 {
+    std::vector<std::string> candidates;
+
+    // Prefer the path as given, so ROMs can be launched from the working
+    // directory or by absolute path, then fall back to the ROM directories.
+    candidates.push_back(rom_name);
+
     for (auto rom_dir : s_rom_dirs)
     {
-        std::string rom_path = Core::Path::Combine(rom_dir, rom_name);
+        candidates.push_back(Core::Path::Combine(rom_dir, rom_name));
+    }
 
+    for (auto &rom_path : candidates)
+    {
         nesrom_ptr rom = nesrom::LoadFromFile(rom_path);
         if (rom) {
             printf("Loaded rom from '%s'\n", rom_path.c_str());
             return rom;
         }
-    
     }
     
     return nullptr;
@@ -104,6 +112,8 @@ void onGuiRomSelector()
     ImGuiWindowFlags window_flags = 0; //ImGuiWindowFlags_MenuBar;
     //  ImGui::SetNextWindowPos(ImVec2(0,0)); //, ImGuiCond_Always);
     //    ImGui::SetNextWindowContentSize(ImVec2(800,600)); //, ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(420, 320), ImGuiCond_Once);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(240, 160), ImVec2(FLT_MAX, FLT_MAX));
     if (!ImGui::Begin("Rom Browser", &_window_open_romselector, window_flags))
     {
         ImGui::End();
