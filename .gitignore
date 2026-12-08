@@ -2,3 +2,6 @@ build/
 build-*/
 .metalnes/
 *.nes
+
+CMakeCache.txt
+CMakeFiles/
